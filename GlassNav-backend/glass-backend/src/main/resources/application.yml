@@ -1,0 +1,39 @@
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+
+coolsms:
+  api:
+    key: ${COOLSMS_API_KEY:}
+    secret: ${COOLSMS_API_SECRET:}
+  sender: ${COOLSMS_SENDER_NUMBER:}
+
+spring:
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+  datasource:
+    url: ${DB_URL:jdbc:mariadb://localhost:3306/glass_db}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 20MB
+
+file:
+  upload-dir: ${UPLOAD_DIR:C:/GlassJPG/}
+
+toss:
+  secret-key: ${TOSS_SECRET_KEY:}
