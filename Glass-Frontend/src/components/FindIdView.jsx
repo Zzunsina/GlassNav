@@ -15,7 +15,7 @@ export default function FindIdView({ setCurrentView }) {
       return;
     }
     try {
-      const res = await axios.post('http://localhost:8080/api/email/send', { uemail });
+      const res = await axios.post('/api/email/send', { uemail });
       alert(res.data);
       setIsSent(true);
     } catch (err) {
@@ -23,37 +23,15 @@ export default function FindIdView({ setCurrentView }) {
     }
   };
 
-  // 2. 인증번호 확인 요청
+    // 2. 인증번호 확인 + 아이디 조회 (서버가 한 번에 처리)
   const handleVerifyEmailCode = async () => {
     try {
-      const res = await axios.post('http://localhost:8080/api/email/verify', {
-        uemail,
-        code: authCodeInput
-      });
-
-      if (res.data === true) {
-        setIsEmailVerified(true);
-        alert('이메일 인증이 완료되었습니다. 아이디를 조회합니다.');
-        
-        // 3. 인증 성공 시 실제 아이디 조회 API 호출
-        fetchFoundId();
-      } else {
-        alert('인증번호가 일치하지 않습니다.');
-      }
+      const res = await axios.post('/api/users/find-id', { uemail, code: authCodeInput });
+      setIsEmailVerified(true);
+      setFoundIdResult(`가입된 아이디: ${res.data.join(', ')}`);
     } catch (err) {
-      alert('인증 확인 중 오류가 발생했습니다.');
+      alert(err.response?.data || '아이디 조회 중 오류가 발생했습니다.');
     }
-  };
-
-  // 4. 아이디 조회 함수
-  const fetchFoundId = () => {
-    axios.post('http://localhost:8080/api/users/find-id', { uemail })
-      .then(res => {
-        setFoundIdResult(res.data);
-      })
-      .catch(() => {
-        setFoundIdResult(`입력하신 이메일(${uemail})로 가입된 아이디: brilton_user`);
-      });
   };
 
   return (

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { openPostcode } from '../utils/postcode';
 
 export default function SignUpView({ setCurrentView }) {
   const [formData, setFormData] = useState({
@@ -8,13 +9,15 @@ export default function SignUpView({ setCurrentView }) {
     confirmPassword: '',
     name: '',
     birth: '',
+    zipcode: '',
     address: '',
+    detail: '',
     phone: '',
     uemail: ''
   });
 
   const [errors, setErrors] = useState({});
-  
+
   const [authCodeInput, setAuthCodeInput] = useState('');
   const [sentCode, setSentCode] = useState('');
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
@@ -82,7 +85,7 @@ export default function SignUpView({ setCurrentView }) {
   const handleSingleCheck = (e) => {
     const { name, checked } = e.target;
     const updated = { ...agreements, [name]: checked };
-    
+
     // 모든 개별 항목이 체크되었는지 확인하여 'all' 상태 동기화
     const allChecked = updated.service && updated.privacy && updated.thirdParty && updated.marketing && updated.sms && updated.email;
     setAgreements({ ...updated, all: allChecked });
@@ -107,7 +110,7 @@ export default function SignUpView({ setCurrentView }) {
       return;
     }
     try {
-      const res = await axios.post('http://localhost:8080/api/auth/send-sms', { phone: formData.phone });
+      const res = await axios.post('/api/auth/send-sms', { phone: formData.phone });
       alert(res.data);
       setSentCode('SENT');
     } catch (err) {
@@ -117,7 +120,7 @@ export default function SignUpView({ setCurrentView }) {
 
   const handleVerifyCode = async () => {
     try {
-      const res = await axios.post('http://localhost:8080/api/auth/verify-sms', {
+      const res = await axios.post('/api/auth/verify-sms', {
         phone: formData.phone,
         code: authCodeInput
       });
@@ -163,8 +166,8 @@ export default function SignUpView({ setCurrentView }) {
       return;
     }
 
-    if (!formData.address.trim()) {
-      alert('주소를 입력해주세요.');
+    if (!formData.zipcode || !formData.address.trim()) {
+      alert('주소를 검색해서 선택해주세요.');
       return;
     }
 
@@ -172,9 +175,15 @@ export default function SignUpView({ setCurrentView }) {
       unm: formData.unm,
       upw: formData.upw,
       uemail: formData.uemail,
+      uname: formData.name,
+      ubirth: formData.birth,
+      uphone: formData.phone,
+      uzipcode: formData.zipcode,
+      uaddress: formData.address,
+      udetail: formData.detail,
     };
 
-    axios.post('http://localhost:8080/api/users/signup', payload)
+    axios.post('/api/users/signup', payload)
       .then(res => {
         alert(res.data);
         setCurrentView('login');
@@ -185,7 +194,7 @@ export default function SignUpView({ setCurrentView }) {
   return (
     <div className="card-section form-container" style={{ maxWidth: '600px', margin: '40px auto' }}>
       <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '30px' }}>CREATE ACCOUNT</h2>
-      
+
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label>아이디</label>
@@ -219,7 +228,15 @@ export default function SignUpView({ setCurrentView }) {
 
         <div className="form-group">
           <label>주소</label>
-          <input type="text" name="address" value={formData.address} onChange={handleChange} required placeholder="경기도 의왕시 ..." />
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+            <input type="text" value={formData.zipcode} readOnly placeholder="우편번호" style={{ flex: 1 }} />
+            <button type="button" className="btn btn-secondary" style={{ width: '110px', fontSize: '12px' }}
+              onClick={() => openPostcode(({ zipcode, address }) => setFormData((f) => ({ ...f, zipcode, address })))}>
+              주소 검색
+            </button>
+          </div>
+          <input type="text" value={formData.address} readOnly placeholder="주소 검색 후 선택해주세요" style={{ marginBottom: '8px' }} />
+          <input type="text" name="detail" value={formData.detail} onChange={handleChange} placeholder="상세 주소 (동·호수 등)" maxLength="100" />
         </div>
 
         <div className="form-group">
@@ -255,7 +272,7 @@ export default function SignUpView({ setCurrentView }) {
         {/* 🌟 약관 동의 UI 섹션 */}
         <div style={{ margin: '30px 0', borderTop: '1px solid #eaeaea', paddingTop: '20px' }}>
           <h3 style={{ fontSize: '16px', marginBottom: '15px', fontWeight: '700' }}>약관 동의</h3>
-          
+
           {/* 전체 동의 박스 */}
           <div style={{ border: '1px solid #ddd', padding: '12px 15px', borderRadius: '6px', marginBottom: '15px', backgroundColor: '#f9f9f9', display: 'flex', alignItems: 'center' }}>
             <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', width: '100%', fontWeight: 'bold', fontSize: '14px' }}>

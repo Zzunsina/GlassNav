@@ -1,6 +1,7 @@
 import { classifyFaceShape } from '../utils/faceShape';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { getFaceSegmenter, segmentFace, measureJawFromMask, debugShowMask } from '../utils/faceMask';
 
 // package.json에 적힌 @mediapipe/tasks-vision 버전 숫자와 똑같이 맞추세요
 const MP_VERSION = '0.10.x';
@@ -23,12 +24,20 @@ const SIZE_MAX = 2;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+let visionPromise = null;
+function getVision() {
+    if (!visionPromise) {
+        visionPromise = FilesetResolver.forVisionTasks(
+            `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`
+        ).catch((e) => { visionPromise = null; throw e; });
+    }
+    return visionPromise;
+}
+
 let landmarkerPromise = null;
 function getLandmarker() {
     if (!landmarkerPromise) {
-        landmarkerPromise = FilesetResolver.forVisionTasks(
-            `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`
-        )
+        landmarkerPromise = getVision()
             .then((vision) =>
                 FaceLandmarker.createFromOptions(vision, {
                     baseOptions: {
@@ -147,7 +156,24 @@ export default function FittingStage({ faceSrc, glassSrc, frameMm, onFaceShape }
 
             const pts = landmarker.detect(canvas).faceLandmarks?.[0];
             if (!pts) { setStatus('noface'); return; }
-            setFaceShape(classifyFaceShape(pts, W, H));
+            
+                         // (150번 줄의 setFaceShape(classifyFaceShape(pts, W, H)); 는 지우세요)
+
+            // 얼굴 피부 영역으로 턱 폭을 재서 얼굴형 판정 (피팅 표시는 기다리지 않고 따로 진행)
+            (async () => {
+                let jaw = null;
+                try {
+                    const vision = await getVision();
+                    const seg = await getFaceSegmenter(vision);
+                    const mask = segmentFace(seg, canvas);
+                    jaw = measureJawFromMask(mask, pts);
+                    console.log('FACE_MASK', JSON.stringify(jaw));
+                    if (import.meta.env?.DEV) debugShowMask(mask, pts);
+                } catch (e) {
+                    console.warn('얼굴 분할 실패', e);
+                }
+                setFaceShape(classifyFaceShape(pts, W, H, jaw));
+            })();
 
             const P = (i) => ({ x: pts[i].x * W, y: pts[i].y * H });
             let a, b;
@@ -534,6 +560,8 @@ export default function FittingStage({ faceSrc, glassSrc, frameMm, onFaceShape }
                     <p><b>어울리는 프레임</b> {faceShape.good}</p>
                     <p><b>피하면 좋은 프레임</b> {faceShape.avoid}</p>
                     <small>사진 기준의 참고용 분석이에요. 정면 사진일수록 정확합니다.</small>
+                    {faceShape.warnings?.map((w, i) => <p key={i} className="fit-warn">⚠ {w}</p>)}
+                    <p className="fit-note">판정 신뢰도 {faceShape.confidence}%</p>
                 </div>
             )}
 
