@@ -19,7 +19,7 @@ export default function FindPasswordView({ setCurrentView }) {
       return;
     }
     try {
-      const res = await axios.post('http://localhost:8080/api/email/send', { uemail: formData.uemail });
+      const res = await axios.post('/api/email/send', { uemail: formData.uemail });
       alert(res.data);
       setIsSent(true);
     } catch (err) {
@@ -27,31 +27,23 @@ export default function FindPasswordView({ setCurrentView }) {
     }
   };
 
-  // 2. 인증번호 확인
+    // 2. 인증번호 확인 + 비밀번호 재설정 (서버가 한 번에 처리)
   const handleVerifyEmailCode = async () => {
+    if (!formData.unm) {
+      alert('아이디를 입력해주세요.');
+      return;
+    }
     try {
-      const res = await axios.post('http://localhost:8080/api/email/verify', {
+      await axios.post('/api/users/find-pw', {
+        unm: formData.unm,
         uemail: formData.uemail,
         code: authCodeInput
       });
-
-      if (res.data === true) {
-        setIsEmailVerified(true);
-        alert('인증이 완료되었습니다. 비밀번호 재설정 메일을 발송합니다.');
-        handleResetPasswordRequest();
-      } else {
-        alert('인증번호가 일치하지 않습니다.');
-      }
+      setIsEmailVerified(true);
+      setIsSubmitted(true);
     } catch (err) {
-      alert('인증 확인 중 오류가 발생했습니다.');
+      alert(err.response?.data || '비밀번호 재설정 중 오류가 발생했습니다.');
     }
-  };
-
-  // 3. 비밀번호 재설정 요청
-  const handleResetPasswordRequest = () => {
-    axios.post('http://localhost:8080/api/users/find-pw', formData)
-      .then(() => setIsSubmitted(true))
-      .catch(() => setIsSubmitted(true));
   };
 
   return (

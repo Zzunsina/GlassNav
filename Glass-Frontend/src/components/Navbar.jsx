@@ -1,4 +1,4 @@
-export default function Navbar({ currentView, setCurrentView, loggedInUser, cartItems, handleLogout, goToCart, goToMyPage, goToOrders }) {
+export default function Navbar({ currentView, setCurrentView, loggedInUser, isAdmin, cartItems, handleLogout, goToCart, goToMyPage, goToOrders }) {
   return (
     <div className="navbar">
       {/* 좌측 메뉴 */}
@@ -7,13 +7,20 @@ export default function Navbar({ currentView, setCurrentView, loggedInUser, cart
           SHOP
         </button>
 
-        {loggedInUser === 'admin' && (
+        <button className={`nav-link-text ${currentView === 'about' ? 'active' : ''}`} onClick={() => setCurrentView('about')}>
+          ABOUT US
+        </button>
+
+        {isAdmin && (
           <>
             <button className={`nav-link-text ${currentView === 'addGlass' ? 'active' : ''}`} onClick={() => setCurrentView('addGlass')}>
               ADD GLASS
             </button>
             <button className={`nav-link-text ${currentView === 'manageGlasses' ? 'active' : ''}`} onClick={() => setCurrentView('manageGlasses')}>
               MANAGE
+            </button>
+            <button className={`nav-link-text ${currentView === 'banners' ? 'active' : ''}`} onClick={() => setCurrentView('banners')}>
+              BANNER
             </button>
           </>
         )}
@@ -28,7 +35,7 @@ export default function Navbar({ currentView, setCurrentView, loggedInUser, cart
       <div className="minimal-nav">
         {loggedInUser ? (
           <>
-            {loggedInUser !== 'admin' && (
+            {!isAdmin && (
               <>
                 <button className={`nav-link-text ${currentView === 'cart' ? 'active' : ''}`} onClick={goToCart}>
                   BAG({cartItems.length})

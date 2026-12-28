@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import axios from 'axios';
 import './App.css';
+import BannerManager from './components/BannerManager';
 
 import FindIdView from './components/FindIdView';
 import FindPasswordView from './components/FindPasswordView';
@@ -18,28 +19,50 @@ import LoginView from './components/LoginView';
 import SignupView from './components/SignupView';
 import ProductDetailView from './components/ProductDetailView';
 import Footer from './components/Footer';
+import AboutView from './components/AboutView';
 
 const SESSION_MS = 30 * 60 * 1000; // 30분
 
+const readSession = () => {
+  try { return JSON.parse(sessionStorage.getItem('session') || 'null'); } catch { return null; }
+};
+
 const loadSession = () => {
-  try {
-    const raw = sessionStorage.getItem('session');
-    if (!raw) return null;
-    const { unm, expiresAt } = JSON.parse(raw);
-    if (!unm || Date.now() > expiresAt) {
-      sessionStorage.removeItem('session');
-      return null;
-    }
-    return unm;
-  } catch {
+  const s = readSession();
+  if (!s || !s.unm || !s.token || Date.now() > s.expiresAt) {
     sessionStorage.removeItem('session');
     return null;
   }
+  return s.unm;
 };
 
-const saveSession = (unm) => {
-  sessionStorage.setItem('session', JSON.stringify({ unm, expiresAt: Date.now() + SESSION_MS }));
+const loadRole = () => readSession()?.role ?? null;
+
+// 활동할 때마다 만료 시각만 연장하고 토큰·권한은 유지
+const saveSession = (unm, extra = {}) => {
+  const prev = readSession() || {};
+  sessionStorage.setItem('session', JSON.stringify({ ...prev, ...extra, unm, expiresAt: Date.now() + SESSION_MS }));
 };
+
+// 모든 axios 요청에 토큰 자동 첨부
+axios.interceptors.request.use((config) => {
+  const s = readSession();
+  if (s?.token) config.headers.Authorization = `Bearer ${s.token}`;
+  return config;
+});
+
+// 토큰이 만료되었거나 무효하면 로그아웃 처리
+axios.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401 && readSession()) {
+      sessionStorage.removeItem('session');
+      alert('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      window.location.reload();
+    }
+    return Promise.reject(err);
+  }
+);
 
 const MAX_GLASS_IMAGES = 10;
 const getImageList = (str) => (str ? str.split(',').map((s) => s.trim()).filter(Boolean) : []);
@@ -51,6 +74,8 @@ function App() {
 
   // 🌟 로그인 유저 및 관리자 로그인 모드 상태 선언
   const [loggedInUser, setLoggedInUser] = useState(loadSession);
+  const [userRole, setUserRole] = useState(loadRole);
+  const isAdmin = userRole === 'ADMIN';
   const [isAdminLogin, setIsAdminLogin] = useState(false);
 
   const [glasses, setGlasses] = useState([]);
@@ -64,7 +89,7 @@ function App() {
   const [loginData, setLoginData] = useState({ unm: '', upw: '' });
   const [newGlassData, setNewGlassData] = useState({ gnm: '', gpr: '', gimg: '', gdesc: '', gmaterial: '', gshape: '', gwidth: '', glens: '', gbridge: '', gtemple: '' });
   const [editingGlassId, setEditingGlassId] = useState(null);
-  const [shippingInfo, setShippingInfo] = useState({ oreceiver: '', ophone: '', oaddress: '' });
+  const [shippingInfo, setShippingInfo] = useState({ oreceiver: '', ophone: '', ozipcode: '', oaddress: '', odetail: '', omemo: '' });
 
   const [userInfo, setUserInfo] = useState(null);
   const [cartItems, setCartItems] = useState([]);
@@ -92,6 +117,7 @@ function App() {
       if (!exp || Date.now() > exp) {
         sessionStorage.removeItem('session');
         setLoggedInUser(null);
+        setUserRole(null);
         setUserInfo(null);
         setCartItems([]);
         setOrderItems([]);
@@ -120,6 +146,26 @@ function App() {
   };
 
   useEffect(() => { fetchGlasses(); }, []);
+
+    // 결제 화면에 들어오면 회원 정보(이름·전화·주소)를 배송지에 미리 채운다 (이후 직접 수정 가능)
+  useEffect(() => {
+    if (currentView !== 'checkout' || !loggedInUser) return;
+    axios.get(`/api/users/${loggedInUser}`)
+      .then(({ data: u }) => {
+        const d = (u.uphone || '').replace(/\D/g, '');
+        const phone = d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+          : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : '';
+        setShippingInfo((prev) => ({
+          ...prev,
+          oreceiver: u.uname || prev.oreceiver,
+          ophone: phone || prev.ophone,
+          ozipcode: u.uzipcode || prev.ozipcode,
+          oaddress: u.uaddress || prev.oaddress,
+          odetail: u.uaddress ? (u.udetail || '') : prev.odetail,
+        }));
+      })
+      .catch(() => { });   // 불러오지 못해도 직접 입력할 수 있다
+  }, [currentView, loggedInUser]);
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
@@ -198,6 +244,7 @@ function App() {
   const handleLogout = () => {
     sessionStorage.removeItem('session');  // 'loggedInUser' 대신
     setLoggedInUser(null);
+    setUserRole(null);
     setUserInfo(null);
     setCartItems([]);
     setOrderItems([]);
@@ -243,6 +290,7 @@ function App() {
         currentView={currentView}
         setCurrentView={setCurrentView}
         loggedInUser={loggedInUser}
+        isAdmin={isAdmin}
         cartItems={cartItems}
         handleLogout={handleLogout}
         goToCart={goToCart}
@@ -267,6 +315,8 @@ function App() {
           />
         )}
 
+        {currentView === 'about' && <AboutView setCurrentView={setCurrentView} />}
+
         {currentView === 'cart' && (
           <CartView
             cartItems={cartItems}
@@ -279,6 +329,7 @@ function App() {
         {currentView === 'checkout' && (
           <CheckoutView
             shippingInfo={shippingInfo}
+            setShippingInfo={setShippingInfo}
             cartItems={cartItems}
             glasses={glasses}
             handleShippingChange={(e) => setShippingInfo({ ...shippingInfo, [e.target.name]: e.target.value })}
@@ -343,6 +394,7 @@ function App() {
             setCurrentView={setCurrentView}
           />
         )}
+        {currentView === 'banners' && isAdmin && <BannerManager />}
 
         {currentView === 'addGlass' && (
           <AddGlassView
@@ -409,8 +461,7 @@ function App() {
           </div>
         )}
 
-        {currentView === 'mypage' && <MyPageView userInfo={userInfo} setCurrentView={setCurrentView} />}
-
+        {currentView === 'mypage' && <MyPageView userInfo={userInfo} setUserInfo={setUserInfo} setCurrentView={setCurrentView} />}
         {currentView === 'findId' && <FindIdView setCurrentView={setCurrentView} />}
         {currentView === 'findPassword' && <FindPasswordView setCurrentView={setCurrentView} />}
 
@@ -424,12 +475,18 @@ function App() {
               e.preventDefault();
               axios.post('/api/users/login', loginData)
                 .then(res => {
-                  alert(res.data);
-                  saveSession(loginData.unm);
-                  setLoggedInUser(loginData.unm);
+                  if (isAdminLogin && res.data.role !== 'ADMIN') {
+                    alert('관리자 계정이 아닙니다.');
+                    return;
+                  }
+                  alert(res.data.message);
+                  saveSession(res.data.unm, { token: res.data.token, role: res.data.role });
+                  setLoggedInUser(res.data.unm);
+                  setUserRole(res.data.role);
                   setLoginData({ unm: '', upw: '' });
                   setCurrentView('shop');
-                });
+                })
+                .catch(err => alert(err.response?.data || '로그인에 실패했습니다.'));
             }}
             setCurrentView={setCurrentView} // 🌟 추가
           />
@@ -437,6 +494,7 @@ function App() {
 
         {currentView === 'signup' && (
           <SignupView
+            setCurrentView={setCurrentView}
             signupData={signupData}
             handleSignupChange={(e) => setSignupData({ ...signupData, [e.target.name]: e.target.value })}
             handleSignupSubmit={(e) => {

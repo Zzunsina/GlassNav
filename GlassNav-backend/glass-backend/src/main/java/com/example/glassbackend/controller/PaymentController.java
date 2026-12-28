@@ -26,9 +26,38 @@ public class PaymentController {
     @Value("${toss.secret-key}")
     private String tossSecretKey;
 
+    // 배송 정보 검증: 문제가 있으면 오류 메시지, 없으면 null
+    private String validateShipping(Order s) {
+        if (s == null) return "배송 정보가 없습니다.";
+        if (isBlank(s.getOreceiver()) || s.getOreceiver().trim().length() > 20)
+            return "수령인 이름을 확인해 주세요. (20자 이내)";
+        if (isBlank(s.getOphone()) || !s.getOphone().trim().matches("01[016789]-\\d{3,4}-\\d{4}"))
+            return "연락처를 010-0000-0000 형식으로 입력해 주세요.";
+        if (isBlank(s.getOzipcode()) || isBlank(s.getOaddress()))
+            return "배송지 주소를 입력해 주세요.";
+        if (s.getOdetail() != null && s.getOdetail().trim().length() > 60)
+            return "나머지 주소는 60자 이내로 입력해 주세요.";
+        if (s.getOmemo() != null && s.getOmemo().trim().length() > 100)
+            return "배송 메모는 100자 이내로 입력해 주세요.";
+        return null;
+    }
+
+    private boolean isBlank(String v) {
+        return v == null || v.trim().isEmpty();
+    }
+
+    // 앞뒤 공백 제거, 빈 값은 null
+    private String clean(String v) {
+        return (v == null || v.trim().isEmpty()) ? null : v.trim();
+    }
     // 1) 결제 준비: 장바구니 → 결제 대기(PENDING) 주문. 금액은 서버가 DB 가격으로 계산
     @PostMapping("/ready/{unm}")
     public ResponseEntity<?> ready(@PathVariable String unm, @RequestBody Order shipping) {
+        String shippingError = validateShipping(shipping);
+        if (shippingError != null) {
+            return ResponseEntity.badRequest().body(shippingError);
+        }
+
         List<Cart> cartItems = cartRepository.findByUnm(unm);
         if (cartItems.isEmpty()) {
             return ResponseEntity.badRequest().body("장바구니가 비어 있습니다.");
@@ -52,9 +81,12 @@ public class PaymentController {
             Order o = new Order();
             o.setUnm(unm);
             o.setGid(c.getGid());
-            o.setOreceiver(shipping.getOreceiver());
-            o.setOphone(shipping.getOphone());
-            o.setOaddress(shipping.getOaddress());
+            o.setOreceiver(clean(shipping.getOreceiver()));
+            o.setOphone(clean(shipping.getOphone()));
+            o.setOzipcode(clean(shipping.getOzipcode()));
+            o.setOaddress(clean(shipping.getOaddress()));
+            o.setOdetail(clean(shipping.getOdetail()));
+            o.setOmemo(clean(shipping.getOmemo()));
             o.setOno(ono);
             o.setOprice(price);
             o.setOstatus("PENDING");
