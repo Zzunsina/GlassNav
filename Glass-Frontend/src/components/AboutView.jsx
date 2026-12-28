@@ -6,30 +6,49 @@ export default function AboutView({ setCurrentView }) {
   ];
 
   return (
-    <div className="card-section" style={{ maxWidth: '800px', margin: '40px auto', lineHeight: 1.8 }}>
-      <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '10px' }}>ABOUT BRILTON</h2>
-      <p style={{ textAlign: 'center', color: '#888', marginBottom: '40px' }}>
-        Brille(독일어로 안경) + raten(조언하다)
-      </p>
+    <div
+      style={{
+        minHeight: '100vh',
+        padding: '40px 20px',
+        backgroundImage: "url('/about-bg.png')", 
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+      }}
+    >
+      <div
+        className="card-section"
+        style={{
+          maxWidth: '800px',
+          margin: '0 auto',
+          lineHeight: 1.8,
+          background: 'rgba(255,255,255,0.88)',
+          borderRadius: '12px',
+        }}
+      >
+        <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '10px' }}>ABOUT BRILTON</h2>
+        <p style={{ textAlign: 'center', color: '#888', marginBottom: '40px' }}>
+          Brille(독일어로 안경) + raten(조언하다)
+        </p>
 
-    
-      <p>
-        BRILTON은 구매 전에 써 보고, 얼굴형에 맞는 조언을 받을 수 있는 안경 쇼핑몰입니다.
-      </p>
+        <p>
+          BRILTON은 구매 전에 써 보고, 얼굴형에 맞는 조언을 받을 수 있는 안경 쇼핑몰입니다.
+        </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', margin: '40px 0' }}>
-        {features.map((f) => (
-          <div key={f.title} style={{ border: '1px solid #eaeaea', borderRadius: '8px', padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 6px', fontSize: '16px' }}>{f.title}</h3>
-            <p style={{ margin: 0, color: '#555', fontSize: '14px' }}>{f.desc}</p>
-          </div>
-        ))}
-      </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', margin: '40px 0' }}>
+          {features.map((f) => (
+            <div key={f.title} style={{ border: '1px solid #eaeaea', borderRadius: '8px', padding: '18px 20px', background: '#fff' }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: '16px' }}>{f.title}</h3>
+              <p style={{ margin: 0, color: '#555', fontSize: '14px' }}>{f.desc}</p>
+            </div>
+          ))}
+        </div>
 
-      <div style={{ textAlign: 'center' }}>
-        <button className="btn btn-primary" onClick={() => { setCurrentView('shop'); window.scrollTo(0, 0); }}>
-          SHOP 둘러보기
-        </button>
+        <div style={{ textAlign: 'center' }}>
+          <button className="btn btn-primary" onClick={() => { setCurrentView('shop'); window.scrollTo(0, 0); }}>
+            SHOP 둘러보기
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ export default function Navbar({ currentView, setCurrentView, loggedInUser, isAd
         </button>
 
         <button className={`nav-link-text ${currentView === 'about' ? 'active' : ''}`} onClick={() => setCurrentView('about')}>
-          ABOUT
+          ABOUT US
         </button>
 
         {isAdmin && (
